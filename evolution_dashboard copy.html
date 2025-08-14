@@ -1,0 +1,282 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PromptEvolve Dashboard</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        .dashboard-container {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            margin: 20px;
+            padding: 30px;
+        }
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            color: #333;
+        }
+        .header h1 {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            font-weight: bold;
+        }
+        .stat-card {
+            background: linear-gradient(135deg, #6c5ce7 0%, #a29bfe 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+            margin-bottom: 20px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+        .stat-card h3 {
+            font-size: 2.5rem;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        .chart-container {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 30px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+        .insights-section, .patterns-section {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+            border-left: 5px solid #6c5ce7;
+        }
+        .best-prompt {
+            background: #e8f5e8;
+            border: 2px solid #28a745;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 30px;
+        }
+        .best-prompt h4 {
+            color: #155724;
+        }
+        .best-prompt pre {
+            background: white;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            padding: 15px;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        .nav-tabs .nav-link.active {
+            background: #6c5ce7;
+            color: white;
+            border-color: #6c5ce7;
+        }
+        .timestamp {
+            color: #666;
+            font-size: 0.9rem;
+            text-align: center;
+            margin-bottom: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="dashboard-container">
+        <div class="header">
+            <h1>🧬 PromptEvolve Dashboard</h1>
+            <div class="timestamp">Generated on 2025-08-12 20:34:06</div>
+        </div>
+        
+        <!-- Summary Statistics -->
+        <div class="section">
+            <h2>📊 Summary Statistics</h2>
+            
+        <div class="row">
+            <div class="col-md-3">
+                <div class="stat-card">
+                    <h3>0.555</h3>
+                    <p>Best Score Achieved</p>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="stat-card">
+                    <h3>+0.0%</h3>
+                    <p>Total Improvement</p>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="stat-card">
+                    <h3>2</h3>
+                    <p>Generations Completed</p>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="stat-card">
+                    <h3>0.100</h3>
+                    <p>Final Clarity Score</p>
+                </div>
+            </div>
+        </div>
+        
+        </div>
+        
+        <!-- Best Prompt Section -->
+        <div class="best-prompt">
+            <h4>🏆 Best Performing Prompt (Score: 0.555)</h4>
+            <pre>Get the key info from this meeting summary: "The Project Phoenix sync is on Fri at 3pm. John, Alice, and Bob attended. Key decisions were to delay the launch to Oct 1st and increase the budget by 15%. John is the project lead.</pre>
+        </div>
+        
+        <!-- Charts Section -->
+        <div class="row">
+            <div class="col-lg-6">
+                <div class="chart-container">
+                    <h4>📈 Fitness Evolution</h4>
+                    <canvas id="fitnessChart"></canvas>
+                </div>
+            </div>
+            <div class="col-lg-6">
+                <div class="chart-container">
+                    <h4>🎯 Metrics Breakdown</h4>
+                    <canvas id="metricsChart"></canvas>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Tabs Section -->
+        <ul class="nav nav-tabs" id="dashboardTabs" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active" id="insights-tab" data-bs-toggle="tab" data-bs-target="#insights" type="button" role="tab">🎯 Opik Insights</button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="patterns-tab" data-bs-toggle="tab" data-bs-target="#patterns" type="button" role="tab">🔍 Evolution Patterns</button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="details-tab" data-bs-toggle="tab" data-bs-target="#details" type="button" role="tab">📋 Generation Details</button>
+            </li>
+        </ul>
+        
+        <div class="tab-content" id="dashboardTabsContent">
+            <div class="tab-pane fade show active" id="insights" role="tabpanel">
+                <div class="mt-3">
+                    <h3>🎯 Opik Analytics Insights</h3>
+                    <div class='insights-section'><h4>🎯 Immediate Actions</h4><ul><li>Incorporate these successful phrases: high performing, performing prompt, prompt example</li></ul><h4>🔍 Optimization Focus</h4><ul><li>Optimize prompt length to 35-50 words</li></ul><h4>📈 Strategic Improvements</h4><ul><li>Target ~1 sentences per prompt</li></ul></div>
+                </div>
+            </div>
+            <div class="tab-pane fade" id="patterns" role="tabpanel">
+                <div class="mt-3">
+                    <h3>🔍 Evolution Patterns</h3>
+                    <div class='patterns-section'><h4>✅ Success Patterns</h4><h5>Common Successful Phrases:</h5><ul><li><code>high performing</code> (used 1 times)</li><li><code>performing prompt</code> (used 1 times)</li><li><code>prompt example</code> (used 1 times)</li><li><code>high performing prompt</code> (used 1 times)</li><li><code>performing prompt example</code> (used 1 times)</li></ul><h5>Structural Patterns:</h5><p>Average sentences: 1.0</p><p>Example usage: 100.0%</p><h4>📝 Linguistic Analysis</h4><p>Vocabulary diversity: 1.000</p><p>Average word length: 6.8</p></div>
+                </div>
+            </div>
+            <div class="tab-pane fade" id="details" role="tabpanel">
+                <div class="mt-3">
+                    <h3>📋 Generation by Generation Details</h3>
+                    <div class='table-responsive'><table class='table table-striped'>
+        <thead>
+            <tr>
+                <th>Generation</th>
+                <th>Mean Fitness</th>
+                <th>Max Fitness</th>
+                <th>Min Fitness</th>
+                <th>Clarity</th>
+                <th>Relevance</th>
+                <th>Std Dev</th>
+            </tr>
+        </thead>
+        <tbody>
+        
+            <tr>
+                <td>1</td>
+                <td>0.555</td>
+                <td>0.555</td>
+                <td>0.555</td>
+                <td>0.100</td>
+                <td>1.000</td>
+                <td>0.000</td>
+            </tr>
+            
+            <tr>
+                <td>2</td>
+                <td>0.555</td>
+                <td>0.555</td>
+                <td>0.555</td>
+                <td>0.100</td>
+                <td>1.000</td>
+                <td>0.000</td>
+            </tr>
+            </tbody></table></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Chart configuration
+        const chartData = {"fitness_evolution": {"labels": ["Gen 1", "Gen 2"], "datasets": [{"label": "Mean Fitness", "data": [0.555, 0.555], "borderColor": "rgb(75, 192, 192)", "backgroundColor": "rgba(75, 192, 192, 0.2)"}, {"label": "Max Fitness", "data": [0.555, 0.555], "borderColor": "rgb(255, 99, 132)", "backgroundColor": "rgba(255, 99, 132, 0.2)"}]}, "metrics_breakdown": {"labels": ["Gen 1", "Gen 2"], "datasets": [{"label": "Clarity Score", "data": [0.1, 0.1], "borderColor": "rgb(54, 162, 235)", "backgroundColor": "rgba(54, 162, 235, 0.2)"}, {"label": "Relevance Score", "data": [1.0, 1.0], "borderColor": "rgb(255, 206, 86)", "backgroundColor": "rgba(255, 206, 86, 0.2)"}]}, "convergence": {"labels": ["Gen 1", "Gen 2"], "data": [0.555, 0.555]}};
+        
+        // Fitness Evolution Chart
+        const fitnessCtx = document.getElementById('fitnessChart').getContext('2d');
+        new Chart(fitnessCtx, {
+            type: 'line',
+            data: chartData.fitness_evolution,
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: {
+                        position: 'top',
+                    },
+                    title: {
+                        display: true,
+                        text: 'Fitness Score Evolution Across Generations'
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        max: 1.0
+                    }
+                }
+            }
+        });
+        
+        // Metrics Breakdown Chart
+        const metricsCtx = document.getElementById('metricsChart').getContext('2d');
+        new Chart(metricsCtx, {
+            type: 'line',
+            data: chartData.metrics_breakdown,
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: {
+                        position: 'top',
+                    },
+                    title: {
+                        display: true,
+                        text: 'Metrics Breakdown by Generation'
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        max: 1.0
+                    }
+                }
+            }
+        });
+    </script>
+</body>
+</html>
+        

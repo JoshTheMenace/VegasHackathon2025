@@ -13,6 +13,7 @@ from generator import PromptGenerator
 from executor import PromptExecutor
 from evaluator import OpikEvaluator
 from opik_analyzer import OpikAnalyzer
+from dashboard_generator import EvolutionDashboard
 
 load_dotenv()
 
@@ -189,6 +190,9 @@ class PromptEvolve:
             evolution_history['opik_insights'] = self.analyzer.get_actionable_insights(final_patterns)
             evolution_history['evolution_patterns'] = final_patterns
         
+        # Clean up resources
+        await self.executor.close()
+        
         return evolution_history
     
     def _check_convergence(self, scores: List[float], window: int = 5) -> bool:
@@ -335,11 +339,18 @@ async def main():
 
 # The final implementation using your system's method.
 # Your PromptEvolve system will iterate on the 'seed_prompt_string' to more reliably produce the 'good_example_output'.
+    # result = await system.run_evolution(
+    #     seed_prompt=seed_prompt_string,
+    #     good_example=good_example_output,
+    #     bad_example=bad_example_output,
+    #     generations=2  # Running for more generations will yield better results
+    # )
+
     result = await system.run_evolution(
-        seed_prompt=seed_prompt_string,
-        good_example=good_example_output,
-        bad_example=bad_example_output,
-        generations=10  # Running for more generations will yield better results
+        seed_prompt='Get the key info from this meeting summary: "The Project Phoenix sync is on Fri at 3pm. John, Alice, and Bob attended. Key decisions were to delay the launch to Oct 1st and increase the budget by 15%. John is the project lead.',
+        good_example='{"project_name": "Project Phoenix", "attendees": ["John", "Alice", "Bob"], "meeting_time": "Friday 3:00 PM", "key_decisions": ["Delay launch to October 1st", "Increase budget by 15%"], "project_lead": "John"}',
+        bad_example="There was a Project Phoenix sync meeting on Friday at 3pm with John, Alice, and Bob where they decided to delay the launch and increase the budget, and John is the lead.",
+        generations=2
     )
     
     print(f"\n{'='*60}")
@@ -372,6 +383,18 @@ async def main():
                 print(f"  • {improvement}")
     
     print(f"{'='*60}")
+    
+    # Generate interactive dashboard
+    print("\n📊 Generating interactive dashboard...")
+    dashboard = EvolutionDashboard()
+    dashboard_path = dashboard.generate_dashboard(result)
+    print(f"🎯 Dashboard saved to: {dashboard_path}")
+    print("💡 Open the HTML file in your browser to view the interactive dashboard!")
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    try:
+        asyncio.run(main())
+    finally:
+        # Ensure all resources are properly closed
+        import gc
+        gc.collect()

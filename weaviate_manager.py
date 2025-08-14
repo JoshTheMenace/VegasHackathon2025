@@ -57,14 +57,21 @@ class WeaviateManager:
     def get_top_prompts(self, k: int = 5, min_score: float = 0.5) -> List[Dict]:
         """Retrieve top-performing prompts for inspiration"""
         collection = self.client.collections.get("PromptMemory")
-        results = collection.query.fetch_objects(
-            limit=k
-        ).with_where(
-            Filter.by_property("fitness_score").greater_than(min_score)
-        ).with_sort(
-            Sort.by_property("fitness_score", ascending=False)
-        )
-        return [obj.properties for obj in results.objects]
+        try:
+            results = collection.query.fetch_objects(
+                where=Filter.by_property("fitness_score").greater_than(min_score),
+                sort=Sort.by_property("fitness_score", ascending=False),
+                limit=k
+            )
+            return [obj.properties for obj in results.objects]
+        except Exception as e:
+            # Fallback: get all and filter in Python if Weaviate query fails
+            results = collection.query.fetch_objects(limit=k * 2)  # Get more to filter
+            filtered = [obj.properties for obj in results.objects 
+                       if obj.properties.get("fitness_score", 0) > min_score]
+            # Sort by fitness_score descending
+            filtered.sort(key=lambda x: x.get("fitness_score", 0), reverse=True)
+            return filtered[:k]
     
     def semantic_search(self, query: str, k: int = 5) -> List[Dict]:
         """Find similar prompts using vector search"""

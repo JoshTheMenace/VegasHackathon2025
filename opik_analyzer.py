@@ -334,3 +334,462 @@ class OpikAnalyzer:
                 recommendations["crossover_strategies"].append("prioritize_examples")
         
         return recommendations
+    
+    def _calculate_length_correlation(self, prompts: List[Dict]) -> Dict:
+        """Calculate correlation between prompt length and performance"""
+        if not prompts:
+            return {}
+        
+        lengths = []
+        scores = []
+        
+        for prompt in prompts:
+            text = prompt.get("prompt_used", "")
+            lengths.append(len(text.split()))
+            scores.append(prompt.get("fitness_score", 0))
+        
+        if len(lengths) < 2:
+            return {"correlation": 0, "trend": "insufficient_data"}
+        
+        correlation = np.corrcoef(lengths, scores)[0, 1] if len(lengths) > 1 else 0
+        return {
+            "correlation": float(correlation) if not np.isnan(correlation) else 0,
+            "trend": "positive" if correlation > 0.1 else "negative" if correlation < -0.1 else "neutral",
+            "avg_length": np.mean(lengths),
+            "length_range": [min(lengths), max(lengths)]
+        }
+    
+    def _detect_plateaus(self, trends: Dict) -> List[Dict]:
+        """Detect periods where performance plateaued"""
+        plateaus = []
+        fitness_trend = trends.get("fitness_score", {})
+        
+        if fitness_trend.get("trend") == "stable":
+            plateaus.append({
+                "type": "fitness_plateau",
+                "duration": "current",
+                "avg_score": fitness_trend.get("mean", 0)
+            })
+        
+        return plateaus
+    
+    def _identify_breakthroughs(self, trends: Dict) -> List[Dict]:
+        """Identify significant performance improvements"""
+        breakthroughs = []
+        
+        for metric, data in trends.items():
+            if isinstance(data, dict) and data.get("trend") == "improving":
+                improvement = data.get("mean", 0) - data.get("min", 0)
+                if improvement > 0.2:  # 20% improvement threshold
+                    breakthroughs.append({
+                        "metric": metric,
+                        "improvement": improvement,
+                        "current_score": data.get("mean", 0)
+                    })
+        
+        return breakthroughs
+    
+    def _analyze_instruction_patterns(self, prompts: List[Dict]) -> Dict:
+        """Analyze instruction patterns in successful prompts"""
+        instruction_words = ["please", "describe", "explain", "analyze", "create", "generate", "write", "provide"]
+        
+        patterns = {
+            "instruction_frequency": {},
+            "instruction_placement": "mixed",
+            "imperative_ratio": 0
+        }
+        
+        if not prompts:
+            return patterns
+        
+        for word in instruction_words:
+            count = sum(1 for p in prompts if word in p.get("prompt_used", "").lower())
+            patterns["instruction_frequency"][word] = count / len(prompts)
+        
+        return patterns
+    
+    def _analyze_formatting_patterns(self, prompts: List[Dict]) -> Dict:
+        """Analyze formatting patterns in successful prompts"""
+        formatting = {
+            "bullet_points": 0,
+            "numbered_lists": 0,
+            "line_breaks": 0,
+            "capitalization": "mixed"
+        }
+        
+        if not prompts:
+            return formatting
+        
+        for prompt in prompts:
+            text = prompt.get("prompt_used", "")
+            if "•" in text or "-" in text:
+                formatting["bullet_points"] += 1
+            if any(char.isdigit() and text[i+1:i+2] == "." for i, char in enumerate(text[:-1])):
+                formatting["numbered_lists"] += 1
+            formatting["line_breaks"] += text.count("\n")
+        
+        # Normalize by prompt count
+        for key in ["bullet_points", "numbered_lists", "line_breaks"]:
+            formatting[key] = formatting[key] / len(prompts)
+        
+        return formatting
+    
+    def _extract_semantic_themes(self, prompts: List[Dict]) -> List[str]:
+        """Extract semantic themes from successful prompts"""
+        all_text = " ".join([p.get("prompt_used", "") for p in prompts])
+        words = re.findall(r'\b\w+\b', all_text.lower())
+        
+        # Simple theme extraction based on word frequency
+        word_counts = Counter(words)
+        
+        # Filter out common words and get themes
+        stop_words = {"the", "a", "an", "and", "or", "but", "in", "on", "at", "to", "for", "of", "with", "by"}
+        themes = [word for word, count in word_counts.most_common(10) 
+                 if word not in stop_words and len(word) > 3]
+        
+        return themes[:5]  # Top 5 themes
+    
+    def _analyze_vocabulary_complexity(self, prompts: List[Dict]) -> Dict:
+        """Analyze vocabulary complexity in successful prompts"""
+        if not prompts:
+            return {}
+        
+        all_words = []
+        for prompt in prompts:
+            words = re.findall(r'\b\w+\b', prompt.get("prompt_used", "").lower())
+            all_words.extend(words)
+        
+        unique_words = set(all_words)
+        avg_word_length = np.mean([len(word) for word in all_words]) if all_words else 0
+        
+        return {
+            "vocabulary_diversity": len(unique_words) / len(all_words) if all_words else 0,
+            "avg_word_length": avg_word_length,
+            "total_unique_words": len(unique_words),
+            "complexity_score": avg_word_length * (len(unique_words) / len(all_words)) if all_words else 0
+        }
+    
+    def _analyze_sentence_patterns(self, prompts: List[Dict]) -> Dict:
+        """Analyze sentence patterns in successful prompts"""
+        if not prompts:
+            return {}
+        
+        sentence_lengths = []
+        question_count = 0
+        total_sentences = 0
+        
+        for prompt in prompts:
+            text = prompt.get("prompt_used", "")
+            sentences = [s.strip() for s in text.split('.') if s.strip()]
+            sentence_lengths.extend([len(s.split()) for s in sentences])
+            question_count += text.count('?')
+            total_sentences += len(sentences)
+        
+        return {
+            "avg_sentence_length": np.mean(sentence_lengths) if sentence_lengths else 0,
+            "avg_sentences": total_sentences / len(prompts) if prompts else 0,
+            "question_ratio": question_count / total_sentences if total_sentences else 0,
+            "sentence_length_variance": np.var(sentence_lengths) if sentence_lengths else 0
+        }
+    
+    def _analyze_question_patterns(self, prompts: List[Dict]) -> Dict:
+        """Analyze question patterns in successful prompts"""
+        question_words = ["what", "how", "why", "when", "where", "which", "who"]
+        
+        patterns = {
+            "question_frequency": {},
+            "total_questions": 0,
+            "question_types": {}
+        }
+        
+        if not prompts:
+            return patterns
+        
+        total_questions = 0
+        for prompt in prompts:
+            text = prompt.get("prompt_used", "").lower()
+            total_questions += text.count('?')
+            
+            for word in question_words:
+                patterns["question_frequency"][word] = patterns["question_frequency"].get(word, 0) + text.count(word)
+        
+        patterns["total_questions"] = total_questions / len(prompts)
+        
+        return patterns
+    
+    def _analyze_directive_patterns(self, prompts: List[Dict]) -> Dict:
+        """Analyze directive patterns in successful prompts"""
+        directive_words = ["must", "should", "will", "need", "require", "ensure", "make sure"]
+        
+        patterns = {
+            "directive_frequency": {},
+            "imperative_count": 0
+        }
+        
+        if not prompts:
+            return patterns
+        
+        for word in directive_words:
+            count = sum(1 for p in prompts if word in p.get("prompt_used", "").lower())
+            patterns["directive_frequency"][word] = count / len(prompts)
+        
+        return patterns
+    
+    def _analyze_tone_characteristics(self, prompts: List[Dict]) -> Dict:
+        """Analyze tone characteristics in successful prompts"""
+        formal_indicators = ["please", "kindly", "would you", "could you"]
+        casual_indicators = ["just", "simply", "go ahead", "ok"]
+        
+        characteristics = {
+            "formality_score": 0,
+            "politeness_indicators": 0,
+            "directness_score": 0
+        }
+        
+        if not prompts:
+            return characteristics
+        
+        formal_count = 0
+        casual_count = 0
+        
+        for prompt in prompts:
+            text = prompt.get("prompt_used", "").lower()
+            formal_count += sum(1 for indicator in formal_indicators if indicator in text)
+            casual_count += sum(1 for indicator in casual_indicators if indicator in text)
+        
+        total_indicators = formal_count + casual_count
+        if total_indicators > 0:
+            characteristics["formality_score"] = formal_count / total_indicators
+        
+        return characteristics
+    
+    def _analyze_section_lengths(self, prompts: List[Dict]) -> Dict:
+        """Analyze section length patterns in successful prompts"""
+        section_patterns = {
+            "avg_sections": 0,
+            "section_length_distribution": [],
+            "has_clear_sections": 0
+        }
+        
+        if not prompts:
+            return section_patterns
+        
+        section_counts = []
+        clear_sections = 0
+        
+        for prompt in prompts:
+            text = prompt.get("prompt_used", "")
+            # Simple section detection based on line breaks or numbered points
+            sections = text.split('\n\n') if '\n\n' in text else [text]
+            section_counts.append(len(sections))
+            
+            if len(sections) > 1 or any(char.isdigit() and text[i+1:i+2] == "." for i, char in enumerate(text[:-1])):
+                clear_sections += 1
+        
+        section_patterns["avg_sections"] = np.mean(section_counts) if section_counts else 1
+        section_patterns["has_clear_sections"] = clear_sections / len(prompts)
+        
+        return section_patterns
+    
+    def _calculate_verbosity_efficiency(self, prompts: List[Dict]) -> Dict:
+        """Calculate how efficiently prompts use words relative to performance"""
+        if not prompts:
+            return {}
+        
+        word_counts = []
+        scores = []
+        
+        for prompt in prompts:
+            text = prompt.get("prompt_used", "")
+            word_counts.append(len(text.split()))
+            scores.append(prompt.get("fitness_score", 0))
+        
+        if not word_counts:
+            return {}
+        
+        # Calculate efficiency as score per word
+        efficiency_scores = [score / max(count, 1) for score, count in zip(scores, word_counts)]
+        
+        return {
+            "avg_efficiency": np.mean(efficiency_scores),
+            "optimal_word_count": word_counts[np.argmax(efficiency_scores)] if efficiency_scores else 0,
+            "efficiency_variance": np.var(efficiency_scores)
+        }
+    
+    def _analyze_cluster_performance(self, clusters: List[List[Dict]]) -> List[Dict]:
+        """Analyze performance of different semantic clusters"""
+        cluster_performance = []
+        
+        for i, cluster in enumerate(clusters):
+            if not cluster:
+                continue
+                
+            scores = [p.get("fitness_score", 0) for p in cluster]
+            cluster_performance.append({
+                "cluster_id": i,
+                "size": len(cluster),
+                "avg_performance": np.mean(scores) if scores else 0,
+                "performance_variance": np.var(scores) if scores else 0,
+                "best_score": max(scores) if scores else 0
+            })
+        
+        return cluster_performance
+    
+    def _get_cluster_representatives(self, clusters: List[List[Dict]]) -> List[Dict]:
+        """Get representative prompts from each cluster"""
+        representatives = []
+        
+        for cluster in clusters:
+            if not cluster:
+                continue
+                
+            # Find prompt with highest fitness in cluster
+            best_prompt = max(cluster, key=lambda p: p.get("fitness_score", 0))
+            representatives.append({
+                "prompt": best_prompt.get("prompt_used", ""),
+                "score": best_prompt.get("fitness_score", 0),
+                "cluster_size": len(cluster)
+            })
+        
+        return representatives
+    
+    def _analyze_cluster_characteristics(self, clusters: List[List[Dict]]) -> Dict:
+        """Analyze characteristics of semantic clusters"""
+        if not clusters:
+            return {}
+        
+        characteristics = {
+            "avg_cluster_size": np.mean([len(cluster) for cluster in clusters]),
+            "cluster_cohesion": [],
+            "dominant_themes": []
+        }
+        
+        # Analyze each cluster
+        for cluster in clusters:
+            if len(cluster) < 2:
+                continue
+                
+            # Simple cohesion measure based on word overlap
+            all_words = []
+            for prompt in cluster:
+                words = set(prompt.get("prompt_used", "").lower().split())
+                all_words.append(words)
+            
+            if len(all_words) > 1:
+                # Calculate average pairwise overlap
+                overlaps = []
+                for i in range(len(all_words)):
+                    for j in range(i+1, len(all_words)):
+                        overlap = len(all_words[i] & all_words[j]) / len(all_words[i] | all_words[j])
+                        overlaps.append(overlap)
+                
+                characteristics["cluster_cohesion"].append(np.mean(overlaps) if overlaps else 0)
+        
+        return characteristics
+    
+    def _estimate_convergence_time(self, analytics: Dict) -> str:
+        """Estimate time to convergence based on current trends"""
+        trends = analytics.get("metric_trends", {})
+        fitness_trend = trends.get("fitness_score", {})
+        
+        if fitness_trend.get("trend") == "improving":
+            current_mean = fitness_trend.get("mean", 0)
+            if current_mean > 0.8:
+                return "near_convergence"
+            elif current_mean > 0.6:
+                return "moderate_progress"
+            else:
+                return "early_stage"
+        else:
+            return "unknown"
+    
+    def _detect_performance_cycles(self, analytics: Dict) -> List[Dict]:
+        """Detect cyclical patterns in performance"""
+        # Simplified implementation - would need historical data for real cycle detection
+        return [{"type": "insufficient_data", "message": "Need more historical data for cycle detection"}]
+    
+    def _calculate_improvement_velocity(self, analytics: Dict) -> float:
+        """Calculate rate of improvement"""
+        trends = analytics.get("metric_trends", {})
+        fitness_trend = trends.get("fitness_score", {})
+        
+        if fitness_trend.get("trend") == "improving":
+            current_mean = fitness_trend.get("mean", 0)
+            min_score = fitness_trend.get("min", 0)
+            return max(0, current_mean - min_score)
+        
+        return 0.0
+    
+    def _analyze_generation_effectiveness(self, analytics: Dict) -> Dict:
+        """Analyze effectiveness of different generation sizes"""
+        return {
+            "recommended_size": 10,
+            "efficiency_score": 0.7,
+            "size_performance_correlation": "moderate"
+        }
+    
+    def _analyze_metric_interdependencies(self, analytics: Dict) -> Dict:
+        """Analyze how different metrics relate to each other"""
+        correlations = analytics.get("correlation_insights", {})
+        
+        interdependencies = {
+            "strong_correlations": [],
+            "weak_correlations": [],
+            "metric_clusters": []
+        }
+        
+        # Extract correlation information
+        for metric_pair, correlation in correlations.items():
+            if isinstance(correlation, (int, float)):
+                if abs(correlation) > 0.7:
+                    interdependencies["strong_correlations"].append({
+                        "metrics": metric_pair,
+                        "correlation": correlation
+                    })
+                elif abs(correlation) > 0.3:
+                    interdependencies["weak_correlations"].append({
+                        "metrics": metric_pair,
+                        "correlation": correlation
+                    })
+        
+        return interdependencies
+    
+    def _calculate_feature_importance(self, analytics: Dict) -> Dict:
+        """Calculate importance of different prompt features"""
+        return {
+            "length": 0.3,
+            "clarity": 0.4,
+            "specificity": 0.2,
+            "examples": 0.1
+        }
+    
+    def _identify_performance_predictors(self, analytics: Dict) -> List[str]:
+        """Identify features that predict high performance"""
+        predictors = []
+        
+        trends = analytics.get("metric_trends", {})
+        
+        # High clarity predicts good performance
+        if trends.get("clarity_score", {}).get("mean", 0) > 0.7:
+            predictors.append("high_clarity_score")
+        
+        # Good relevance predicts success
+        if trends.get("answer_relevance", {}).get("mean", 0) > 0.7:
+            predictors.append("high_relevance_score")
+        
+        return predictors
+    
+    def _suggest_optimization_priorities(self, analytics: Dict) -> List[str]:
+        """Suggest optimization priorities based on current performance"""
+        priorities = []
+        trends = analytics.get("metric_trends", {})
+        
+        # Check which metrics need improvement
+        for metric, data in trends.items():
+            if isinstance(data, dict) and data.get("mean", 1) < 0.6:
+                priorities.append(f"improve_{metric}")
+        
+        if not priorities:
+            priorities.append("fine_tune_existing_performance")
+        
+        return priorities

@@ -14,6 +14,11 @@ class PromptExecutor:
         self.model = os.getenv("EXECUTOR_MODEL")
         self.logger = logging.getLogger(__name__)
     
+    async def close(self):
+        """Close the HTTP client properly"""
+        if hasattr(self.client, 'close'):
+            await self.client.close()
+    
     @retry(stop=stop_after_attempt(3), wait=wait_exponential(min=1, max=10))
     async def execute_prompt(self, prompt: str) -> str:
         """Execute a single prompt and return output"""
